@@ -3,7 +3,7 @@ const MAIL = 'ssprestigecars.ch@gmail.com';
 const $ = (s, c = document) => c.querySelector(s);
 const $$ = (s, c = document) => [...c.querySelectorAll(s)];
 
-// Tarife: [Bezeichnung, inkl. km, unter der Woche, Wochenende]
+// Tarife: [Bezeichnung, inkl. km (intern, wird auf der Seite nicht angezeigt), unter der Woche, Wochenende]
 const TARIFE = [
   ['2 Stunden', 100, 109, 129],
   ['3 Stunden', 150, 139, 159],
@@ -30,7 +30,7 @@ const GOOGLE_SCHNITT = 5.0; // z.B. 5.0
 const GOOGLE_ANZAHL = 5;    // z.B. 12
 
 const chf = n => "CHF " + n.toLocaleString('de-CH').replace(/[’,]/g, "'");
-const km = n => n.toLocaleString('de-CH').replace(/[’,]/g, "'") + ' km';
+const KM_TEXT = 'Grosszügige Kilometer';
 
 // Bewertungen
 (() => {
@@ -89,19 +89,19 @@ $$('.reveal').forEach((el, i) => { el.style.transitionDelay = (i % 3) * 90 + 'ms
 let cat = 'wd', idx = 0;
 const durs = $('#durs');
 function renderDurs() {
-  durs.innerHTML = TARIFE.map(([name, k, wd, we], i) => {
+  durs.innerHTML = TARIFE.map(([name, , wd, we], i) => {
     const p = cat === 'wd' ? wd : we;
     const tag = i === 6 ? '<span class="tag">Beliebt</span>' : (i === 8 && cat === 'we' ? '<span class="tag">Best Value</span>' : '');
-    return `<button class="opt${i === idx ? ' active' : ''}${p == null ? ' hidden' : ''}" data-i="${i}">${tag}<b>${name}</b><span>${km(k)} inkl.</span><span class="p">${p == null ? 'nur Wochenende' : chf(p) + '.-'}</span></button>`;
+    return `<button class="opt${i === idx ? ' active' : ''}${p == null ? ' hidden' : ''}" data-i="${i}">${tag}<b>${name}</b><span>${KM_TEXT} inkl.</span><span class="p">${p == null ? 'nur Wochenende' : chf(p) + '.-'}</span></button>`;
   }).join('');
 }
 function update() {
-  const [name, k, wd, we] = TARIFE[idx];
+  const [name, , wd, we] = TARIFE[idx];
   const p = cat === 'wd' ? wd : we;
   const catName = cat === 'wd' ? 'Unter der Woche' : 'Wochenende';
   $('#tot').textContent = chf(p);
-  $('#totSub').textContent = `${name} · ${km(k)} inklusive · ${catName}`;
-  const text = `Hallo SS Prestige Cars, ich interessiere mich für den BMW M4 Competition.\n\nKategorie: ${catName}\nTarif: ${name} (${km(k)})\nPreis: ${chf(p)}.-\n\nDatum: \nUhrzeit: `;
+  $('#totSub').textContent = `${name} · ${KM_TEXT} inklusive · ${catName}`;
+  const text = `Hallo SS Prestige Cars, ich interessiere mich für den BMW M4 Competition.\n\nKategorie: ${catName}\nTarif: ${name}\nPreis: ${chf(p)}.-\n\nDatum: \nUhrzeit: `;
   $('#calcWa').href = `https://wa.me/${WA}?text=${encodeURIComponent(text)}`;
   renderDurs();
 }
@@ -117,8 +117,8 @@ update();
 
 // Formular
 const tarifLabel = (i, c) => {
-  const [name, k, wd, we] = TARIFE[i];
-  return `${name} · ${km(k)} · ${c === 'wd' ? 'Unter der Woche' : 'Wochenende'} · ${chf(c === 'wd' ? wd : we)}`;
+  const [name, , wd, we] = TARIFE[i];
+  return `${name} · ${c === 'wd' ? 'Unter der Woche' : 'Wochenende'} · ${chf(c === 'wd' ? wd : we)}`;
 };
 $('#fTarif').innerHTML = '<option value="">Bitte wählen</option>' + ['wd', 'we'].flatMap(c =>
   TARIFE.map((t, i) => (c === 'wd' ? t[2] : t[3]) == null ? '' : `<option>${tarifLabel(i, c)}</option>`)).join('');
