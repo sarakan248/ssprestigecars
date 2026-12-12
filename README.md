@@ -6,7 +6,7 @@ Enthalten:
 - Galerie mit Lightbox
 - genau 1 Sound-Check-Button mit der vorhandenen Original-MP3
 - Wochen- und Wochenendtarife inklusive Kilometer
-- Mehrkilometer CHF 0.80/km
+- Mehrkilometer CHF 1.20/km (wie AGB)
 - keine Kaution
 - aktuelle Selbstbehalt-, Bussen-/Blitzer- und Verspätungsregelungen
 - WhatsApp-Anfrage und Anfrageformular
