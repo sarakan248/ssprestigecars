@@ -116,6 +116,122 @@ $('#calcForm').addEventListener('click', () => { $('#fTarif').value = tarifLabel
 update();
 
 // Formular
+const MAIL = 'ssprestigecars.ch@gmail.com';
+const $ = (s, c = document) => c.querySelector(s);
+const $$ = (s, c = document) => [...c.querySelectorAll(s)];
+
+// Tarife: [Bezeichnung, inkl. km (intern, wird auf der Seite nicht angezeigt), unter der Woche, Wochenende]
+const TARIFE = [
+  ['2 Stunden', 100, 109, 129],
+  ['3 Stunden', 150, 139, 159],
+  ['4 Stunden', 180, 159, 189],
+  ['5 Stunden', 220, 179, 209],
+  ['6 Stunden', 250, 199, 229],
+  ['12 Stunden', 350, 269, 299],
+  ['24 Stunden', 450, 399, 449],
+  ['48 Stunden', 750, 699, 799],
+  ['Wochenend-Paket', 1000, null, 899],
+  ['7 Tage', 1500, 1999, 1999],
+];
+// Google-Bewertungen (echte Texte von Google übernehmen, neueste zuerst).
+// Format: { name: 'Vorname N.', sterne: 5, text: '…', datum: 'November 2026' }
+// Solange die Liste leer ist, bleibt der Abschnitt #bewertungen versteckt.
+const BEWERTUNGEN = [
+  { name: 'Eleyna S.', sterne: 5, datum: 'November 2026', text: 'Bin sehr zufrieden mit dem BMW M4. Be Hat alles super geklappt und der Kontakt war von Anfang an sehr angenehm. Auch der Service war top, freundlich und unkompliziert. Vielen Dank für alles, kann ich nur weiterempfehlen!' },
+  { name: 'Niron G.', sterne: 5, datum: 'November 2026', text: 'Top service, hatte sehr viel spass mit dem Auto' },
+  { name: 'Hamed A.', sterne: 5, datum: 'November 2026', text: 'Fahrspass pur!, und das noch bei so einem Preis. Werde bestimmt mehrmals das Auto mieten' },
+];
+// Schnitt und Anzahl wie im Google-Profil angezeigt (null = Zeile ausblenden)
+const GOOGLE_SCHNITT = 5.0; // z.B. 5.0
+const GOOGLE_ANZAHL = 6;    // z.B. 12
+
+const chf = n => "CHF " + n.toLocaleString('de-CH').replace(/[’,]/g, "'");
+const KM_TEXT = 'Grosszügige Kilometer';
+
+// Bewertungen
+(() => {
+  const box = $('#reviews');
+  if (!box || !BEWERTUNGEN.length) return;
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const stars = n => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
+  box.innerHTML = BEWERTUNGEN.map(r => `
+    <article class="card rv-card reveal">
+      <div class="rv-stars" aria-label="${r.sterne} von 5 Sternen">${stars(r.sterne)}</div>
+      <p>„${esc(r.text)}“</p>
+      <footer><span class="rv-av" aria-hidden="true">${esc(r.name.trim()[0] || '')}</span><div><b>${esc(r.name)}</b><span>Google · ${esc(r.datum)}</span></div></footer>
+    </article>`).join('');
+  if (GOOGLE_SCHNITT && GOOGLE_ANZAHL) {
+    $('#rvAvg').textContent = GOOGLE_SCHNITT.toFixed(1).replace('.', ',');
+    $('#rvAvgStars').textContent = stars(GOOGLE_SCHNITT);
+    $('#rvAvgStars').setAttribute('aria-label', GOOGLE_SCHNITT + ' von 5 Sternen');
+    $('#rvCount').textContent = GOOGLE_ANZAHL + (GOOGLE_ANZAHL === 1 ? ' Bewertung' : ' Bewertungen') + ' auf Google';
+    $('#rvSummary').hidden = false;
+  }
+  $('#bewertungen').hidden = false;
+  $('#navRv').hidden = false;
+  // Handy: Karten seitlich wischen, Punkte zeigen die Position
+  const dots = $('#rvDots'), cards = $$('.rv-card', box);
+  if (dots && cards.length > 1) {
+    dots.innerHTML = cards.map((_, i) => `<button type="button" aria-label="Bewertung ${i + 1}"></button>`).join('');
+    const btns = $$('button', dots);
+    const upd = () => {
+      const x = box.scrollLeft + 20;
+      let cur = 0;
+      cards.forEach((c, i) => { if (c.offsetLeft - box.offsetLeft <= x + c.offsetWidth / 2) cur = i; });
+      if (box.scrollLeft + box.clientWidth >= box.scrollWidth - 4) cur = cards.length - 1;
+      btns.forEach((b, i) => b.classList.toggle('on', i === cur));
+    };
+    btns.forEach((b, i) => b.addEventListener('click', () => box.scrollTo({ left: cards[i].offsetLeft - box.offsetLeft - 20, behavior: 'smooth' })));
+    box.addEventListener('scroll', upd, { passive: true });
+    upd();
+  }
+})();
+
+// Nav
+const nav = $('#nav'), burger = $('#burger'), links = $('#links');
+const onScroll = () => nav.classList.toggle('scrolled', scrollY > 30);
+addEventListener('scroll', onScroll, { passive: true }); onScroll();
+burger.addEventListener('click', () => {
+  const open = links.classList.toggle('open');
+  burger.setAttribute('aria-expanded', open);
+});
+$$('#links a').forEach(a => a.addEventListener('click', () => { links.classList.remove('open'); burger.setAttribute('aria-expanded', false); }));
+
+// Reveal
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
+$$('.reveal').forEach((el, i) => { el.style.transitionDelay = (i % 3) * 90 + 'ms'; io.observe(el); });
+
+// Preisrechner
+let cat = 'wd', idx = 0;
+const durs = $('#durs');
+function renderDurs() {
+  durs.innerHTML = TARIFE.map(([name, , wd, we], i) => {
+    const p = cat === 'wd' ? wd : we;
+    const tag = i === 6 ? '<span class="tag">Beliebt</span>' : (i === 8 && cat === 'we' ? '<span class="tag">Best Value</span>' : '');
+    return `<button class="opt${i === idx ? ' active' : ''}${p == null ? ' hidden' : ''}" data-i="${i}">${tag}<b>${name}</b><span>${KM_TEXT} inkl.</span><span class="p">${p == null ? 'nur Wochenende' : chf(p) + '.-'}</span></button>`;
+  }).join('');
+}
+function update() {
+  const [name, , wd, we] = TARIFE[idx];
+  const p = cat === 'wd' ? wd : we;
+  const catName = cat === 'wd' ? 'Unter der Woche' : 'Wochenende';
+  $('#tot').textContent = chf(p);
+  $('#totSub').textContent = `${name} · ${KM_TEXT} inklusive · ${catName}`;
+  const text = `Hallo SS Prestige Cars, ich interessiere mich für den BMW M4 Competition.\n\nKategorie: ${catName}\nTarif: ${name}\nPreis: ${chf(p)}.-\n\nDatum: \nUhrzeit: `;
+  $('#calcWa').href = `https://wa.me/${WA}?text=${encodeURIComponent(text)}`;
+  renderDurs();
+}
+$$('#cat .opt').forEach(b => b.addEventListener('click', () => {
+  cat = b.dataset.cat;
+  $$('#cat .opt').forEach(x => x.classList.toggle('active', x === b));
+  if (cat === 'wd' && TARIFE[idx][2] == null) idx = 6;
+  update();
+}));
+durs.addEventListener('click', e => { const b = e.target.closest('.opt'); if (!b) return; idx = +b.dataset.i; update(); });
+$('#calcForm').addEventListener('click', () => { $('#fTarif').value = tarifLabel(idx, cat); });
+update();
+
+// Formular
 const tarifLabel = (i, c) => {
   const [name, , wd, we] = TARIFE[i];
   return `${name} · ${c === 'wd' ? 'Unter der Woche' : 'Wochenende'} · ${chf(c === 'wd' ? wd : we)}`;
